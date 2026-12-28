@@ -42,12 +42,22 @@ UTF8PROC_CATEGORY_PO = 18
 
 def ismalformed(c: str) -> bool:
     """
-    Determine if a character is malformed (non-Unicode).
+    Determine whether a character is malformed for UTF-8 encoding.
+
+    Lone surrogates are Unicode code points (category Cs), but they are
+    not scalar values and cannot be encoded as strict UTF-8. For these
+    inputs, category_code returns the library's malformed code (31)
+    instead of the Cs mapping (28), and ispunct returns False.
 
     Inspired by Julia's `ismalformed` function:
       <https://github.com/JuliaLang/julia/blob/7fa26f01/base/char.jl#L96-L102>
     """
-    u = reinterpret_as_uint(c, bitwidth=32)
+    try:
+        u = reinterpret_as_uint(c, bitwidth=32)
+    except UnicodeEncodeError:
+        # Lone surrogates cannot be encoded as UTF-8.
+        return True
+
     l1 = clo(u, bitwidth=32) << 3
     t0 = cttz(u, bitwidth=32) & 56
     return (

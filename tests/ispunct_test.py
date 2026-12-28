@@ -149,3 +149,29 @@ def test_errors_on_other_types():
 
     with pytest.raises(TypeError):
         ispunct.ispunct([])
+
+
+@pytest.mark.parametrize("value", [None, b"!", ["!"]])
+def test_ispunct_rejects_non_strings(value):
+    with pytest.raises(TypeError, match="Expected string of length 1"):
+        ispunct.ispunct(value)
+
+
+@pytest.mark.parametrize("c", ["\ud800", "\udbff", "\udc00", "\udfff"])
+def test_lone_surrogate(c):
+    assert ispunct.ispunct(c) is False
+    assert ispunct.unicode.ismalformed(c)
+    assert ispunct.unicode.category_code(c) == 31
+    with pytest.raises(UnicodeEncodeError):
+        ispunct.reinterpret.reinterpret_as_uint(c)
+
+
+@pytest.mark.parametrize("pair", ["\ud800\udd00", "\udc00\ud800", "\ud800!"])
+def test_joined_surrogates(pair):
+    with pytest.raises(TypeError, match="string of length 2"):
+        ispunct.ispunct(pair)
+
+
+def test_supplementary_punctuation():
+    # U+10100 is a single code point, unlike the explicit pair D800 DD00.
+    assert ispunct.ispunct("\U00010100") is True
